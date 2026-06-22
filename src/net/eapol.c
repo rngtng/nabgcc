@@ -98,20 +98,24 @@ void F(const uint8_t *password, uint16_t passwordlength,
 }
 
 /**
- * @brief FIXME
- * Output must be 40 bytes long, only the first 32 bytes are useful
+ * @brief Derive the 32-byte WPA PMK from passphrase + SSID (PBKDF2-SHA1).
  *
  * @param [in]  password    Buffer for the password
  * @param [in]  ssid        Buffer of the SSID
  * @param [in]  ssidlength  Length of the SSID
- * @param [out] pmk         Ouput buffer for PMK
+ * @param [out] pmk         Output buffer for the PMK (32 bytes)
  */
 static void password_to_pmk(const uint8_t *password,
                             uint8_t *ssid, uint16_t ssidlength,
                             uint8_t *pmk)
 {
-	F(password, strlen((char*)password), ssid, ssidlength, 4096, 1, pmk);
-	F(password, strlen((char*)password), ssid, ssidlength, 4096, 2, pmk+20);
+	/* PBKDF2 emits two 20-byte SHA1 blocks (40 bytes total); only the first
+	   32 are the PMK. Assemble in a local scratch so callers need a 32-byte
+	   buffer, not 40 (the old code wrote pmk[0..39], overflowing pmk[32]). */
+	uint8_t dk[40];
+	F(password, strlen((char*)password), ssid, ssidlength, 4096, 1, dk);
+	F(password, strlen((char*)password), ssid, ssidlength, 4096, 2, dk+20);
+	memcpy(pmk, dk, EAPOL_MASTER_KEY_LENGTH);
 }
 
 /**
