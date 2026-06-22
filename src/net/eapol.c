@@ -310,9 +310,8 @@ void eapol_init(void)
   /* Derive PMK */
   sprintf(dbg_buffer, "Computing PMK...AP '%s'"EOL,ieee80211_assoc_ssid);
   DBG_WIFI(dbg_buffer);
-  //uint8_t buffer[64];
-  //password_to_pmk(psk, ieee80211_assoc_ssid, strlen(ieee80211_assoc_ssid), buffer);
-  //memcpy(pmk, buffer, EAPOL_MASTER_KEY_LENGTH);
+  /* The PMK is pre-derived (PBKDF2 over passphrase+SSID) by the VM and
+     handed to us as the 32-byte key in ieee80211_key; just adopt it. */
   memcpy(pmk, ieee80211_key, EAPOL_MASTER_KEY_LENGTH);
 
 #ifdef DEBUG_WIFI
@@ -789,6 +788,14 @@ static void eapol_input_group_msg1(uint8_t *frame, uint32_t length)
               ieee80211_assoc_mac, 1, 1);
 
   //DBG_WIFI("Response sent GTK"EOL);
+
+  /* The GTK unwrap below reads a fixed 32 bytes (MICK+EK) out of key_data;
+     make sure the frame is actually that long before touching it. */
+  if((uint32_t)(fr_in->key_frame.key_data - frame)
+       + (EAPOL_MICK_LENGTH + EAPOL_EK_LENGTH) > length) {
+    DBG_WIFI("GTK key_data too short, drop"EOL);
+    return;
+  }
 
   /* Decipher and install GTK */
   switch(ieee80211_encryption&0x0F)
