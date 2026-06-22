@@ -143,6 +143,7 @@ char dbg_buffer[256];
 
 void dump(uint8_t *src,int32_t len)
 {
+#if defined(DEBUG) || defined(DEBUG_WIFI) || defined(DEBUG_USB)
   int32_t i,j;
   uint8_t buffer[64];
   consolestr(EOL);
@@ -159,6 +160,10 @@ void dump(uint8_t *src,int32_t len)
     consolestr(EOL);
 //    DelayMs(100);
   }
+#else
+  /* Debug-only hex dump: no-op (and no UART side-channel) in release. */
+  (void)src; (void)len;
+#endif
 }
 
 void dumpbin(uint8_t * p,int32_t n,int32_t ln)
