@@ -500,6 +500,7 @@ void hcd_control_transfer_start(PURB urb)
   if(hcd_add_td(ed, control, urb->setup, 8, urb, TD_SETUP)<0)
   {
     urb->status = URB_ADDTDERR;
+    enable_ohci_irq();
     return;
   }
 
@@ -512,6 +513,7 @@ void hcd_control_transfer_start(PURB urb)
     if(hcd_add_td(ed, control, urb->buffer, urb->length, urb, TD_DATA)<0)
     {
       urb->status = URB_ADDTDERR;
+      enable_ohci_irq();
       return;
     }
   }
@@ -523,6 +525,7 @@ void hcd_control_transfer_start(PURB urb)
   if(hcd_add_td(ed, control, NULL, 0, urb, TD_STATUS) < 0)
   {
     urb->status = URB_ADDTDERR;
+    enable_ohci_irq();
     return;
   }
 
@@ -657,6 +660,7 @@ void hcd_bulk_transfer_start(PURB urb)
     {
       urb->status = URB_ADDTDERR;
       DBG_USB("x0");
+      enable_ohci_irq();
       return;
     }
     buffer += TD_BUFFER_MAX;
@@ -668,6 +672,7 @@ void hcd_bulk_transfer_start(PURB urb)
   {
     urb->status = URB_ADDTDERR;
     DBG_USB("x1");
+    enable_ohci_irq();
     return;
   }
 
@@ -820,6 +825,10 @@ PHCD_TD hcd_control_transfer_done(PHCD_TD td)
     hcd_pause_ed(ed);
   }
 
+  /* Capture the done-queue link before any free: hcd_delete_td() may
+     reclaim td (it walks HeadP->TailP and frees the failed TD). */
+  td_next = (PHCD_TD)td->HcTD.NextTD;
+
   cc = (td->HcTD.Control >> 28);
   if(cc)
   {
@@ -833,12 +842,12 @@ PHCD_TD hcd_control_transfer_done(PHCD_TD td)
     if( ((ed->HcED.HeadP & HcED_HeadP_HALT) != 0) &&
         ((ed->HcED.HeadP & 0xFFFFFFF0) != 0) )
     {
-      hcd_delete_td(ed);
+      hcd_delete_td(ed);   /* frees td and unlinks td->list */
       hcd_pause_ed(ed);
+      return td_next;      /* td already reclaimed: do not free again */
     }
   }
 
-  td_next = (PHCD_TD)td->HcTD.NextTD;
   list_del(&td->list);
   hcd_free(td);
 
@@ -852,8 +861,13 @@ PHCD_TD hcd_bulk_transfer_done(PHCD_TD td)
   PHCD_ED ed = (PHCD_ED)urb->ed;
   PHCD_TD td_next;
   uint32_t cc;
+  int td_reclaimed = 0;
 
   urb->result = hcd_transfer_count(td, urb->buffer);
+
+  /* Capture the done-queue link before any free: hcd_delete_td() may
+     reclaim td (it walks HeadP->TailP and frees the failed TD). */
+  td_next = (PHCD_TD)td->HcTD.NextTD;
 
   cc = (td->HcTD.Control >> 28);
   if((cc != 0) && (cc != CC_DATAOVERRUN) && (cc != CC_DATAUNDERRUN))
@@ -869,8 +883,9 @@ PHCD_TD hcd_bulk_transfer_done(PHCD_TD td)
     if( ((ed->HcED.HeadP & HcED_HeadP_HALT) != 0) &&
         ((ed->HcED.HeadP & 0xFFFFFFF0) != 0) )
     {
-      hcd_delete_td((PHCD_ED)ed);
+      hcd_delete_td((PHCD_ED)ed);   /* frees td and unlinks td->list */
       hcd_pause_ed(ed);
+      td_reclaimed = 1;
     }
   }
   urb->status = (int8_t)urb->result;
@@ -882,9 +897,11 @@ PHCD_TD hcd_bulk_transfer_done(PHCD_TD td)
   if(urb->callback)
     urb->callback(urb);
 
-  td_next = (PHCD_TD)td->HcTD.NextTD;
-  list_del(&td->list);
-  hcd_free(td);
+  if(!td_reclaimed)   /* td already freed by hcd_delete_td: do not free again */
+  {
+    list_del(&td->list);
+    hcd_free(td);
+  }
 
   return td_next;
 }

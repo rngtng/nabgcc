@@ -32,8 +32,6 @@ const uint8_t ieee80211_broadcast_address[IEEE80211_ADDR_LEN] =
 { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 const uint8_t ieee80211_null_address[IEEE80211_ADDR_LEN] =
 { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-const uint8_t ieee80211_multicast_address[IEEE80211_ADDR_LEN] =
-{ 0x01, 0x00, 0x5e, 0xff, 0xff, 0xff };
 
 static const uint8_t ieee80211_vendor_wpa_id[] =
 { 0x00, 0x50, 0xf2, 0x01, 0x01, 0x00 };
@@ -196,8 +194,7 @@ static uint16_t ieee80211_mask_to_rt2501mask(unsigned short ieee80211mask)
 
 static uint8_t ieee80211_crypt_to_rt2501cipher(uint8_t crypt)
 {
-	switch(crypt&0xF0) 
-	{
+	switch(crypt&0xF0) {
 		case IEEE80211_CRYPT_WEP:
       switch(crypt)
       {
@@ -206,7 +203,6 @@ static uint8_t ieee80211_crypt_to_rt2501cipher(uint8_t crypt)
         case IEEE80211_CRYPT_WEP128:
           return RT2501_CIPHER_WEP128;
         default:
-					DBG_WIFI("Unknown WEP Crypt");
           break;
       };
     case IEEE80211_CRYPT_WPA:
@@ -218,15 +214,12 @@ static uint8_t ieee80211_crypt_to_rt2501cipher(uint8_t crypt)
         case IEEE80211_CIPHER_CCMP:
           return RT2501_CIPHER_AES;
         default:
-					DBG_WIFI("Unknown WPA Crypt");
           break;
       };
     case IEEE80211_CRYPT_NONE:
-			return RT2501_CIPHER_NONE;
 		default:
-			DBG_WIFI("Unknown IEEE80211 Crypt");
+			return RT2501_CIPHER_NONE;
 	}
-	return RT2501_CIPHER_NONE;
 }
 
 /* IEEE80211_RATEMASK_* */
@@ -702,14 +695,12 @@ static void ieee80211_associate(void)
        *
        * There's one more line for the hack just before the "break"
        */
-      if(ieee80211_encryption&0x08)       /* 0x08 = 0b1000 */     /* Group cipher */
-        ieee80211_encryption &= ~(0x04);  /* 0x04 = 0b0100 */
-      if(ieee80211_encryption&0x02)       /* 0x02 = 0b0010 */     /* Pairwise cipher */
-        ieee80211_encryption &= ~0x01;    /* 0x01 = 0b0001 */
-#ifdef DEBUG_WIFI
-      sprintf(dbg_buffer,"ieee80211_assoc Encryption: 0x%02X"EOL,ieee80211_encryption);
-      DBG_WIFI(dbg_buffer);
-#endif
+      if(ieee80211_encryption&0b1000)      /* Group cipher */
+        ieee80211_encryption &= ~(0b0100);
+      if(ieee80211_encryption&0b0010)     /* Pairwise cipher */
+        ieee80211_encryption &= ~0b0001;
+      //sprintf(dbg_buffer,"ieee80211_assoc Encryption: %d"EOL,ieee80211_encryption);
+      //DBG_WIFI(dbg_buffer);
 
       *(write_ptr++) = 0x30;   // RSN IE
       *(write_ptr++) = 0x14;//+4; // Length
@@ -718,14 +709,14 @@ static void ieee80211_associate(void)
       /* Group cipher: AES */
       for(i=0;i<IEEE80211_OUI_LEN-1;i++)
         *(write_ptr++) = ieee80211_wpa2_oui[i];
-      *(write_ptr++) = (ieee80211_encryption&0x0C)>>1; /* 0x0C = 0b1100 */
+      *(write_ptr++) = (ieee80211_encryption&0b1100)>>1;
       /* 1 pairwise */
       *(write_ptr++) = 0x01;
       *(write_ptr++) = 0x00;
       /* Unicast cipher: TKIP or AES */
       for(i=0;i<IEEE80211_OUI_LEN-1;i++)
         *(write_ptr++) = ieee80211_wpa2_oui[i];
-      *(write_ptr++) = (ieee80211_encryption&0x03)<<1; /* 0x03 = 0b0011 */
+      *(write_ptr++) = (ieee80211_encryption&0b0011)<<1;
       /* 1 auth key management */
       *(write_ptr++) = 0x01;
       *(write_ptr++) = 0x00;
@@ -736,14 +727,12 @@ static void ieee80211_associate(void)
           /* RSN Capability */
       *(write_ptr++) = 0x00;
       *(write_ptr++) = 0x00;
-      /* Final line for this hack, reset "normal" cipher using pairwise cipher 0x03 = 0b0011 */
-      ieee80211_encryption = (ieee80211_encryption&0xF0)|((ieee80211_encryption&0x03)<<1);
+      /* Final line for this hack, reset "normal" cipher using pairwise cipher */
+      ieee80211_encryption = (ieee80211_encryption&0xF0)|((ieee80211_encryption&0b0011)<<1);
       break;
     default:
-#ifdef DEBUG_WIFI
       sprintf(dbg_buffer,"ieee80211_assoc Unknown encryption: %d"EOL,ieee80211_encryption);
       DBG_WIFI(dbg_buffer);
-#endif
       break;
   }
 	
@@ -1432,7 +1421,6 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 			break;
 		case IEEE80211_FC0_SUBTYPE_DISASSOC:
       DBG_WIFI("Disassoc"EOL);
-			// fall through
 		case IEEE80211_FC0_SUBTYPE_DEAUTH:
       DBG_WIFI("Deauth"EOL);
 			if(ieee80211_mode == IEEE80211_M_MANAGED) {
@@ -1472,8 +1460,6 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 static void ieee80211_input_ctl(uint8_t *frame, uint32_t length)
 {
 	DBG_WIFI("Received control frame"EOL);
-  (void)frame;
-  (void)length;
 	/* handled by the RT2501 ASIC */
 }
 
@@ -1499,9 +1485,7 @@ static void ieee80211_input_data(uint8_t *frame, uint32_t length, int16_t rssi)
 		    && (ieee80211_mode == IEEE80211_M_MANAGED)) {
 		/* Destination address */
 		if((memcmp(fr->header.i_addr1, rt2501_mac, IEEE80211_ADDR_LEN) != 0)
-				  && (memcmp(fr->header.i_addr1, ieee80211_broadcast_address, IEEE80211_ADDR_LEN) != 0)
-				  && (memcmp(fr->header.i_addr1, ieee80211_multicast_address, IEEE80211_ADDR_LEN/2) != 0)
-	          ) return;
+				  && (memcmp(fr->header.i_addr1, ieee80211_broadcast_address, IEEE80211_ADDR_LEN) != 0)) return;
 		dest_mac = fr->header.i_addr1;
 		/* BSSID */
 		if(memcmp(fr->header.i_addr2, ieee80211_assoc_bssid, IEEE80211_ADDR_LEN) != 0) return;
@@ -1532,13 +1516,11 @@ static void ieee80211_input_data(uint8_t *frame, uint32_t length, int16_t rssi)
 
 			/*
 			Destination address must be the device's MAC or
-			broadcast or multicast, as we don't route frames between
+			broadcast, as we don't route frames between
 			associated stations in this driver.
 			*/
 			if((memcmp(fr->header.i_addr3, rt2501_mac, IEEE80211_ADDR_LEN) != 0)
-				 && (memcmp(fr->header.i_addr3, ieee80211_broadcast_address, IEEE80211_ADDR_LEN) != 0)
-				 && (memcmp(fr->header.i_addr3, ieee80211_multicast_address, IEEE80211_ADDR_LEN/2) != 0)
-			  ) return;
+				&& (memcmp(fr->header.i_addr3, ieee80211_broadcast_address, IEEE80211_ADDR_LEN) != 0)) return;
 			dest_mac = fr->header.i_addr3;
 		} else return; /* Drop other frames */
 	}
@@ -1567,7 +1549,7 @@ static void ieee80211_input_data(uint8_t *frame, uint32_t length, int16_t rssi)
 
 void ieee80211_input(uint8_t *frame, uint32_t length, int16_t rssi)
 {
-//#ifdef DEBUG_WIFI
+//#ifdef DBG_WIFI
 //  DBG_WIFI("Rxed:"EOL);
 //  dump(frame,length);
 //#endif
@@ -1896,7 +1878,7 @@ void rt2501_auth(const uint8_t *ssid, const uint8_t *mac,
 			break;
 		case IEEE80211_CRYPT_WEP:
       ieee80211_authmode = authmode;
-      if(strlen((char*)&key) > 8)
+      if(strlen((char*)key) > 8)
       {
         ieee80211_encryption = IEEE80211_CRYPT_WEP128;
         memcpy(ieee80211_key, key, IEEE80211_WEP128_KEYLEN);
@@ -1912,7 +1894,7 @@ void rt2501_auth(const uint8_t *ssid, const uint8_t *mac,
 		case IEEE80211_CRYPT_WPA:
     case IEEE80211_CRYPT_WPA2:
 			ieee80211_authmode = IEEE80211_AUTH_OPEN;
-			memcpy(ieee80211_key, key, IEEE80211_MAX_KEYLEN);
+			memcpy(ieee80211_key, key, EAPOL_MASTER_KEY_LENGTH);
 			rt2501_set_key(0, NULL, NULL, NULL, RT2501_CIPHER_NONE);
 			eapol_init();
 			break;
@@ -2152,6 +2134,7 @@ int32_t rt2501_send(const uint8_t *frame, uint32_t length, const uint8_t *dest_m
           //		iv.iv32 = *((uint32_t *)&ptk_tsc[2]);
                           iv.iv32 = ptk_tsc[2] | (ptk_tsc[3] << 8) | (ptk_tsc[4] << 16) | (ptk_tsc[5] << 24);
 
+
               fr->txd.Iv = iv.iv16.word;
               fr->txd.Eiv = iv.iv32;
               fr->txd.IvOffset = sizeof(struct ieee80211_frame);
@@ -2182,12 +2165,13 @@ int32_t rt2501_send(const uint8_t *frame, uint32_t length, const uint8_t *dest_m
                 // PN2,3,4,5
               iv.iv32 = ptk_tsc[2] | (ptk_tsc[3] << 8) | (ptk_tsc[4] << 16) | (ptk_tsc[5] << 24);
 
+
               fr->txd.Iv = iv.iv16.word;
               fr->txd.Eiv = iv.iv32;
               fr->txd.IvOffset = sizeof(struct ieee80211_frame);
 
               i = 0;
-              while(++ptk_tsc[i] == 0) {
+              while(++ptk_tsc[i] == 0) {													\
                 i++;
                 if(i == EAPOL_TSC_LENGTH) {
                   DBG_WIFI("TSC cycle !!!"EOL);
