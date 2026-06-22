@@ -6,6 +6,7 @@
  * @brief Nabaztag firmware, main
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ml674061.h"
@@ -203,6 +204,17 @@ int main(void)
   put_hvalue(ADCON0, 0x0000);
   put_hvalue(ADCON1, ADCON1_CH2);   //Set Channel
   put_hvalue(ADCON2, ADCON2_CLK32);   //Set conversion time, minimum 800ns, so 33MHz/32 => 100
+
+  /* Seed libc rand() once at boot from ADC noise + the free-running timer.
+     rand() backs the EAPOL SNonce and WEP IVs; it was never seeded, so it
+     produced an identical sequence every boot (the VM's sysRand is a
+     separate generator). get_adc_value()'s low bits carry analog noise. */
+  {
+    uint32_t seed = counter_timer;
+    for(iii=0;iii<32;iii++)
+      seed = (seed << 1) ^ get_adc_value();
+    srand(seed);
+  }
 
   //Configure SPI0
   init_spi();
