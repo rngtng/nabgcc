@@ -1041,10 +1041,14 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 				char ssid[IEEE80211_SSID_MAXLEN+1];
 
 				ssid_present = 0;
-				while(frame_current < frame_end) {
+				ssid[0] = 0;
+				while(frame_current + 2 <= frame_end) {
+					if(frame_current + 2 + frame_current[1] > frame_end) break;
 					if(frame_current[0] == IEEE80211_ELEMID_SSID) {
+						uint8_t ssidlen = frame_current[1];
+						if(ssidlen > IEEE80211_SSID_MAXLEN) ssidlen = IEEE80211_SSID_MAXLEN;
 						ssid_present = 1;
-						for(i=0;i<frame_current[1];i++)
+						for(i=0;i<ssidlen;i++)
 							ssid[i] = frame_current[i+2];
 						ssid[i] = 0;
 					}
@@ -1099,7 +1103,8 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 					else
 						scan_result.encryption = IEEE80211_CRYPT_NONE;
 
-					while(frame_current < frame_end) {
+					while(frame_current + 2 <= frame_end) {
+						if(frame_current + 2 + frame_current[1] > frame_end) break;
 						switch(frame_current[0]) {
 							case IEEE80211_ELEMID_SSID:
 								if(frame_current[1] < sizeof(scan_result.ssid)) {
@@ -1135,11 +1140,12 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 
                 current = &frame_current[2];
                 /* Element 1: Group cipher suites (OUIs) */
+                if(current + 2 > frame_end) break;
                 count = (current[0] << 0)|(current[1] << 8);
                 current += 2;
                 found = 0;
                 scan_result.encryption = 0;
-                for(i=0;i<count;i++) {
+                for(i=0;i<count && current + IEEE80211_OUI_LEN <= frame_end;i++) {
                   if(memcmp(current, ieee80211_wpa2_oui,  IEEE80211_OUI_LEN-1) == 0)
                   {
                     if(*(current+IEEE80211_OUI_LEN-1) == IEEE80211_CIPHER_TKIP)
@@ -1162,10 +1168,11 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
                   break;
                 }
                 /* Element 2: Pairwise cipher suites (OUIs) */
+                if(current + 2 > frame_end) break;
                 count = (current[0] << 0)|(current[1] << 8);
                 current += 2;
                 found = 0;
-                for(i=0;i<count;i++) {
+                for(i=0;i<count && current + IEEE80211_OUI_LEN <= frame_end;i++) {
                   if(memcmp(current, ieee80211_wpa2_oui,  IEEE80211_OUI_LEN-1) == 0)
                   {
                     if(*(current+IEEE80211_OUI_LEN-1) == IEEE80211_CIPHER_TKIP)
@@ -1188,10 +1195,11 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
                   break;
                 }
                 /* Element 5: Auth key management suites (OUIs) */
+                if(current + 2 > frame_end) break;
                 count = (current[0] << 0)|(current[1] << 8);
                 current += 2;
                 found = 0;
-                for(i=0;i<count;i++) {
+                for(i=0;i<count && current + IEEE80211_OUI_LEN <= frame_end;i++) {
                   if(memcmp(current, ieee80211_wpa2_oui,  IEEE80211_OUI_LEN-1) == 0)
                   {
                     if(*(current+IEEE80211_OUI_LEN-1) == IEEE80211_AUTH_PSK)
@@ -1236,12 +1244,13 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 								current += IEEE80211_OUI_LEN;
 
 								/* Element 2: Number of unicast cipher suites, 2 bytes */
+								if(current + 2 > frame_end) break;
 								count = (current[0] << 0)|(current[1] << 8);
 								current += 2;
 
 								/* Element 3: Unicast cipher suites (OUIs) */
 								found = 0;
-								for(i=0;i<count;i++) {
+								for(i=0;i<count && current + IEEE80211_OUI_LEN <= frame_end;i++) {
                   if(memcmp(current, ieee80211_wpa_oui,  IEEE80211_OUI_LEN-1) == 0)
                   {
                     if(*(current+IEEE80211_OUI_LEN-1) == IEEE80211_CIPHER_TKIP ||
@@ -1256,12 +1265,13 @@ static void ieee80211_input_mgt(uint8_t *frame, uint32_t length, int16_t rssi)
 								}
 
 								/* Element 4: Number of auth key management suites, 2 bytes */
+								if(current + 2 > frame_end) break;
 								count = (current[0] << 0)|(current[1] << 8);
 								current += 2;
 
 								/* Element 5: Auth key management suites (OUIs) */
 								found = 0;
-								for(i=0;i<count;i++) {
+								for(i=0;i<count && current + IEEE80211_OUI_LEN <= frame_end;i++) {
                   if(memcmp(current, ieee80211_wpa_oui,  IEEE80211_OUI_LEN-1) == 0)
                   {
                     if(*(current+IEEE80211_OUI_LEN-1) == IEEE80211_CIPHER_TKIP ||
