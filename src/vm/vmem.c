@@ -322,8 +322,12 @@ int32_t vmemAllocTabClear(int32_t size,int32_t ext)
 
 int32_t vmemPush(int32_t val)
 {
-	_vmem_top[--_vmem_stack]=val;
-  return vmem_check(0);
+	/* Check there is room for one more word before writing, like the
+	   allocators do; the old code wrote first and checked afterwards. */
+	int8_t r=vmem_check(1);
+	if(!r)
+		_vmem_top[--_vmem_stack]=val;
+	return r;
 }
 
 void vmemStacktotab(int32_t n)
