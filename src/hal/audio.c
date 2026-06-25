@@ -13,6 +13,19 @@
 #include "hal/audio.h"
 #include "hal/spi.h"
 
+/* DEBUG: codec confirmed non-responsive (1-LED mark). Instead of halting on
+   the DREQ/ADC wait, give it a short timeout then continue with the codec
+   treated as dead, so boot can reach config mode. Audio stays non-functional.
+   ponytail: real fix is to repair/reset the VS1003 (or its RST_AUDIO/xtal);
+   this just unblocks WPA2 work. */
+static volatile uint8_t audio_dead = 0;
+#define AUDIO_WAIT(cond) do {                                             \
+    if (!audio_dead) {                                                    \
+      volatile uint32_t _w = 0x00080000UL;                                \
+      while (cond) { CLR_WDT; if (_w-- == 0) { audio_dead = 1; break; } } \
+    }                                                                     \
+  } while (0)
+
 #include "usb/hcd.h"
 
 #include "vm/vlog.h"
@@ -46,7 +59,7 @@ uint8_t get_adc_value(void)
   //Start ADC for channel #2
   set_hbit(ADCON1, ADCON1_STS | ADCON1_CH2);
   //Wait for the ADC to be done
-  while(get_hvalue(ADCON1) & ADCON1_STS);
+  AUDIO_WAIT(get_hvalue(ADCON1) & ADCON1_STS);  /* DEBUG: ADC, continue if dead */
   //Return the ADC in a 8bits result
   return (uint8_t)(get_hvalue(ADR2)>>2);
 }
@@ -61,7 +74,7 @@ uint8_t get_adc_value(void)
 uint16_t vlsi_read_sci(uint8_t reg)
 {
   uint16_t received_short;
-  while( !(INT_AUDIO_READ & INT_AUDIO_BIT) ) CLR_WDT;
+  AUDIO_WAIT(!(INT_AUDIO_READ & INT_AUDIO_BIT));  /* DEBUG: codec DREQ, continue if dead */
   CS_AUDIO_SCI_CLEAR;
   WriteSPI(VS1003_READ);
   WriteSPI(reg);
@@ -81,7 +94,7 @@ uint16_t vlsi_read_sci(uint8_t reg)
  */
 void vlsi_write_sci(uint8_t reg,uint16_t val)
 {
-  while( !(INT_AUDIO_READ & INT_AUDIO_BIT) ) CLR_WDT;
+  AUDIO_WAIT(!(INT_AUDIO_READ & INT_AUDIO_BIT));  /* DEBUG: codec DREQ, continue if dead */
   CS_AUDIO_SCI_CLEAR;
   WriteSPI(VS1003_WRITE);
   WriteSPI(reg);
@@ -102,7 +115,8 @@ uint32_t vlsi_feed_sdi(uint8_t* data,uint32_t len)
 {
   uint32_t i=0;
   CS_AUDIO_SDI_CLEAR;
-  while((i<len)&&(INT_AUDIO_READ & INT_AUDIO_BIT)) WriteSPI(data[i++]);
+  if (audio_dead) i=len;  /* DEBUG: dead codec = instant sink, swallow the feed */
+  else while((i<len)&&(INT_AUDIO_READ & INT_AUDIO_BIT)) WriteSPI(data[i++]);
   CS_AUDIO_SDI_SET;
   return i;
 }
@@ -115,6 +129,9 @@ uint32_t vlsi_feed_sdi(uint8_t* data,uint32_t len)
  */
 uint8_t vlsi_fifo_ready()
 {
+  if (audio_dead) return 1;  /* DEBUG: dead codec always "ready" so the play
+                                FIFO drains and playback completes, instead of
+                                the VM waiting forever for it to finish. */
   return ((INT_AUDIO_READ & INT_AUDIO_BIT) == INT_AUDIO_BIT);
 }
 
