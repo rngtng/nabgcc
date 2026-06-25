@@ -2,3 +2,6 @@ bin/
 obj/
 doc/
 .gdb_history
+.task/
+testvm/testVM
+testvm/obj/

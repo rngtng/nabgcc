@@ -1,0 +1,76 @@
+# Nabaztag toolkit — every target runs in the Docker toolchain (see Dockerfile),
+# so the only host requirements are Docker, Task (https://taskfile.dev) and git.
+# Run `task --list` to see targets.
+#
+# Pipeline:  task compile  →  task vm (smoke test)  →  task firmware (web .sim)
+# Artifacts land in bin/ (and obj/) on the host via a bind mount.
+#   bin/Nab.elf  → flash with OpenOCD/GDB (see README "Flash")
+#   bin/Nab.sim  → upload via the config page (blue LEDs)
+version: '3'
+
+includes:
+  utils:                                      # mkfirmware signer — task utils:sign / utils:verify
+    taskfile: utils/Taskfile.yaml
+    dir: utils                                # so utils:image builds the utils/ context
+
+vars:
+  IMG: nabgcc-build                           # native toolkit (Dockerfile) — distinct from utils' IMAGE
+  RUN: docker run --rm -v "$PWD:/work" {{.IMG}}
+
+tasks:
+  image:
+    internal: true
+    cmds:
+      - docker build -t {{.IMG}} -f Dockerfile .
+    sources:
+      - Dockerfile
+
+  # The firmware/VM both compile src/bc.c -> obj/dumpbc.c, the prebuilt VM
+  # bytecode that lives in the mtl_linux submodule. obj/ is gitignored and wiped
+  # by `clean`, so materialize it here. Skipped once the copies exist.
+  bc:
+    internal: true
+    cmds:
+      - git submodule update --init mtl/mtl_linux
+      - mkdir -p obj testvm/obj
+      - cp mtl/mtl_linux/src/simu/dumpbc.c obj/dumpbc.c
+      - cp mtl/mtl_linux/src/simu/dumpbc.c testvm/obj/dumpbc.c
+    status:
+      - test -e obj/dumpbc.c
+      - test -e testvm/obj/dumpbc.c
+
+  compile:
+    desc: Compile the ARM firmware → bin/Nab.{elf,hex,bin}
+    deps: [image, bc]
+    cmds:
+      # serial build: the upstream Makefile's mkdir rules race under -j
+      - '{{.RUN}} make'
+
+  vm:
+    desc: 'Build + smoke-run the native VM harness (executes the embedded bytecode; SECS=10 trace cap)'
+    deps: [image, bc]
+    vars:
+      SECS: '{{.SECS | default "10"}}'
+    cmds:
+      - '{{.RUN}} bash -c "cd testvm && make"'
+      # testVM traces forever; head caps output (SIGPIPEs it) so it can't flood disk.
+      - '{{.RUN}} bash -c "cd testvm && timeout {{.SECS}} ./testVM 2>&1 | head -n 4000 | tail -n 30"'
+
+  firmware:
+    desc: 'Sign the firmware for web upload → bin/Nab.sim'
+    deps: [compile]
+    cmds:
+      - task: utils:sign
+        vars: {SOURCE: bin/Nab.bin, OUT: bin/Nab.sim}
+      - task: utils:verify
+        vars: {FILE: bin/Nab.sim}
+      - 'echo "[firmware] bin/Nab.sim ready — upload via the config page (blue LEDs)"'
+
+  clean:
+    desc: Remove all build artifacts (bin/, obj/, testvm + mtl outputs)
+    deps: [image]
+    cmds:
+      - >-
+        {{.RUN}} bash -c "make clean;
+        (cd testvm && make clean) 2>/dev/null || true;
+        (cd mtl/mtl_linux && make clean) 2>/dev/null || true"

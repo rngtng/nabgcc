@@ -48,8 +48,7 @@ LDFLAGS += -mcpu=arm7tdmi -T$(LDSCRIPT)
 LDFLAGS += -Wa,-adhln=obj/$(TARGET).lst
 
 # Additional libraries
-LIBS = -lc_nano -lm
-#-lc_nano -lnosys
+LIBS = -lc_nano -lm -lnosys
 
 # Compiler toolchain
 CC = arm-none-eabi-gcc
