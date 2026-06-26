@@ -1,0 +1,19 @@
+# Capture firmware console (putst_uart) over JTAG.
+# Usage: timeout 45 gdb-multiarch -q -nx bin/Nab.elf -x gdb_console
+#
+# WARNING: halts at every log string -> starves real-time USB/WiFi.
+# Use only for the pre-VM boot narrative (before interpGo).
+# For USB/WiFi timing-sensitive questions use gdb_ohci instead.
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
+target extended-remote localhost:3333
+monitor reset halt
+hbreak putst_uart
+commands
+  silent
+  printf "LOG> %s\n", $r0
+  continue
+end
+continue

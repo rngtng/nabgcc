@@ -1,0 +1,28 @@
+# Check USB/OHCI health and RT2501 enumeration state.
+# Usage: timeout 60 gdb-multiarch -q -nx bin/Nab.elf -x gdb_ohci
+#
+# Reads OHCI registers at first interpGo (after hcd_init, before WiFi loop).
+# HcControl=0x84  -> OHCI operational (PLE|USB_OPER)
+# HcRhPortStatus=0x103 -> CCS=device detected, PES=enabled, PPS=port powered
+# rt2501_connected=1   -> driver confirmed enumeration
+#
+# Runs with ignore 10 to let USB enumeration complete (a few ms of VM loops).
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
+target extended-remote localhost:3333
+monitor reset halt
+hbreak interpGo
+ignore 1 10
+continue
+printf "=== OHCI registers ===\n"
+printf "HcRevision      0x%08x  (expect 0x10)\n",  *(unsigned int*)0xF0000100
+printf "HcControl       0x%08x  (expect 0x84 = operational)\n", *(unsigned int*)0xF0000104
+printf "HcRhDescriptorA 0x%08x\n", *(unsigned int*)0xF0000148
+printf "HcRhStatus      0x%08x\n", *(unsigned int*)0xF0000150
+printf "HcRhPortStatus  0x%08x  (0x103 = CCS+PES+PPS = chip detected+enabled+powered)\n", *(unsigned int*)0xF0000154
+printf "rt2501_connected = %d  (1 = enumerated)\n", rt2501_connected
+printf "usbctrl_state    = %d  (3 = STATE_HOST_ACTV)\n", usbctrl_state
+detach
+quit

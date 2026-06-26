@@ -1,5 +1,12 @@
+# Flash + verify + run, then detach. Normal flash cycle.
+#   gdb-multiarch bin/Nab.elf -x gdb_load
+# NOTE: gdb command files allow # only at line start, never trailing a command.
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
 target extended-remote localhost:3333
 load
+compare-sections
 mon reset run
 quit
-

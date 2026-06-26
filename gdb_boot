@@ -1,0 +1,19 @@
+# Bisect boot: confirm loaderInit runs then interpGo reached (VM started).
+# Usage: timeout 60 gdb-multiarch -q -nx bin/Nab.elf -x gdb_boot
+# Exit 124 = timeout = breakpoint never fired (hung before that point).
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
+target extended-remote localhost:3333
+monitor reset halt
+hbreak loaderInit
+hbreak interpGo
+echo \n[boot] running to loaderInit...\n
+continue
+printf "[boot] HIT loaderInit pc=0x%x\n", $pc
+echo \n[boot] running to interpGo (VM start)...\n
+continue
+printf "[boot] HIT interpGo pc=0x%x -- VM running\n", $pc
+detach
+quit

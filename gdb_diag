@@ -1,0 +1,23 @@
+# Read-only diagnostics: button state + RT2501 enumeration.
+# Usage: timeout 60 gdb-multiarch -q -nx bin/Nab.elf -x gdb_diag
+#
+# 1) Button: PI3 byte @ 0xB7A03004, bit 0x02 SET=released CLEAR=pressed.
+#    Stuck pressed -> master/test mode (blue LEDs).
+# 2) RT2501 connect: fires when USB driver probes the chip (~1-2 s after boot).
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
+target extended-remote localhost:3333
+monitor reset halt
+hbreak push_button_value
+echo \n[diag] waiting for first button read...\n
+continue
+printf "[diag] button PI3 byte (bit 0x02: SET=released / CLEAR=pressed): 0x%x\n", *(unsigned char*)0xB7A03004
+delete
+hbreak rt2501_connect
+echo \n[diag] waiting for RT2501 enumeration (timeout=never enumerated)...\n
+continue
+printf "[diag] rt2501_connect HIT -- chip enumerated, rt2501_connected=%d\n", rt2501_connected
+detach
+quit

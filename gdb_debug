@@ -1,0 +1,32 @@
+# Flash + halt at reset, stay attached for interactive inspection.
+# Usage: gdb-multiarch bin/Nab.elf -x gdb_debug
+#
+# Constraints (ML67Q4051, bit-bang JTAG):
+#  - 2 hardware breakpoint units max. Software breakpoints don't work in flash.
+#  - `monitor halt` / Ctrl-C time out on this target — only reset+halt or hbreak works.
+#  - `monitor reset halt` resets the core; can't back-trace a freeze, must re-run forward.
+#  - Each continue/halt cycle ~10-15 s. Budget 3-4 per 60 s timeout.
+#  - `finish` and inferior calls fail (need a 3rd unit) — use `print`/`x` to read state.
+set pagination off
+set confirm off
+maint set target-async off
+set remotetimeout 60
+target extended-remote localhost:3333
+load
+compare-sections
+mon reset halt
+
+# --- Boot bisection probe (max 2 at a time; edit as you narrow it down) ---
+# play_start fires when the boot jingle begins; sysButton2 fires once the VM
+# main loop polls the ear button (i.e. past audio, config-mode reachable).
+hbreak play_start
+hbreak sysButton2
+continue
+
+# After it stops (or you reset-halt again), inspect with:
+#   bt                 - call stack: where execution is
+#   info registers     - r0-r15, cpsr
+#   x/6i $pc           - disassemble around the PC
+#   print audio_dead   - 1 = codec flagged dead (our bypass armed)
+#   print play_state   - 0 idle / 1 playing / 2 eof
+#   delete             - clear breakpoints, then set the next 2 and `continue`
