@@ -9,6 +9,7 @@
 #include "vm/vmem.h"
 #include "vm/vloader.h"
 #include "vm/vlog.h"
+#include "utils/debug.h"
 
 uint8_t *_bc_tabfun;
 uint16_t _bc_nbfun;
@@ -112,7 +113,7 @@ void loaderInit(uint8_t *src)
   /* The bytecode is copied into _vmem_heap (VMEM_LENGTH int32 words); a
      bogus/oversized size field would overflow that region. Refuse it. */
 	if(n > (uint32_t)VMEM_LENGTH*4) {
-		consolestr("loaderInit: bytecode too large, refusing"EOL);
+		DBG_VM("loaderInit: bytecode too large, refusing"EOL);
 		return;
 	}
   /* Copy the ROM Bytecode to RAM */
