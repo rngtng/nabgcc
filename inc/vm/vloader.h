@@ -52,7 +52,7 @@ int32_t loaderGetInt(uint8_t *s);
 
 int32_t loaderFunstart(int32_t funnumber);
 
-void loaderInit(uint8_t *src);
+int loaderInit(uint8_t *src);
 
 #endif
 

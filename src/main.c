@@ -211,7 +211,8 @@ int main(void)
      separate generator). get_adc_value()'s low bits carry analog noise. */
   {
     uint32_t seed = counter_timer;
-    for(iii=0;iii<32;iii++)
+    uint32_t k;
+    for(k=0;k<32;k++)
       seed = (seed << 1) ^ get_adc_value();
     srand(seed);
   }
@@ -283,18 +284,10 @@ int main(void)
   vmemInit(0);
 
   DBG_MAIN("loaderInit"EOL);
-  loaderInit((uint8_t*)&dumpbc);
-
-//  DBG_MAIN("dumpShort"EOL);
-//  vmemDumpShort();
-//  vmemDump();
-
-//  uint8_t i;
-//	for(i=0;i<6;i++) {
-//    sprintf(buffer,"fun %d at %d"EOL,i,loaderFunstart(i));
-//    DBG_MAIN(buffer);
-//  }
-  //~ DBG_MAIN("main"EOL);
+  if(loaderInit((uint8_t*)&dumpbc) != 0) {
+    DBG_MAIN("loaderInit failed, halting"EOL);
+    while(1) CLR_WDT;
+  }
 
   VPUSH(INTTOVAL(0));
   interpGo();

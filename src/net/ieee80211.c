@@ -2150,7 +2150,7 @@ int32_t rt2501_send(const uint8_t *frame, uint32_t length, const uint8_t *dest_m
               fr->txd.IvOffset = sizeof(struct ieee80211_frame);
 
               i = 0;
-              while(++ptk_tsc[i] == 0) {													\
+              while(++ptk_tsc[i] == 0) {
                 i++;
                 if(i == EAPOL_TSC_LENGTH) {
                   DBG_WIFI("TSC cycle !!!"EOL);
@@ -2181,7 +2181,7 @@ int32_t rt2501_send(const uint8_t *frame, uint32_t length, const uint8_t *dest_m
               fr->txd.IvOffset = sizeof(struct ieee80211_frame);
 
               i = 0;
-              while(++ptk_tsc[i] == 0) {													\
+              while(++ptk_tsc[i] == 0) {
                 i++;
                 if(i == EAPOL_TSC_LENGTH) {
                   DBG_WIFI("TSC cycle !!!"EOL);

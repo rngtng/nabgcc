@@ -673,8 +673,6 @@ static void eapol_input_msg3(uint8_t *frame, uint32_t length)
  */
 static void eapol_input_group_msg1(uint8_t *frame, uint32_t length)
 {
-  // FIXME Check length before cast ?
-  (void)length;
   uint32_t i;
   struct eapol_frame *fr_in = (struct eapol_frame *)frame;
   uint8_t old_mic[EAPOL_KEYMIC_LENGTH];
@@ -689,6 +687,14 @@ static void eapol_input_group_msg1(uint8_t *frame, uint32_t length)
   /* or in case of GTK renewal */
   if((eapol_state != EAPOL_S_GROUP) && (eapol_state != EAPOL_S_RUN)) {
     DBG_WIFI("Inappropriate message"EOL);
+    return;
+  }
+
+  /* Validate frame is long enough to contain key_data before any read
+     or response — the ACK must not be sent for a truncated GTK frame. */
+  if((uint32_t)(fr_in->key_frame.key_data - frame)
+       + (EAPOL_MICK_LENGTH + EAPOL_EK_LENGTH) > length) {
+    DBG_WIFI("GTK key_data too short, drop"EOL);
     return;
   }
 
@@ -792,14 +798,6 @@ static void eapol_input_group_msg1(uint8_t *frame, uint32_t length)
               ieee80211_assoc_mac, 1, 1);
 
   //DBG_WIFI("Response sent GTK"EOL);
-
-  /* The GTK unwrap below reads a fixed 32 bytes (MICK+EK) out of key_data;
-     make sure the frame is actually that long before touching it. */
-  if((uint32_t)(fr_in->key_frame.key_data - frame)
-       + (EAPOL_MICK_LENGTH + EAPOL_EK_LENGTH) > length) {
-    DBG_WIFI("GTK key_data too short, drop"EOL);
-    return;
-  }
 
   /* Decipher and install GTK */
   switch(ieee80211_encryption&0x0F)

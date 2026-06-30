@@ -103,7 +103,7 @@ uint32_t loaderSizeBC(uint8_t *src)
  *
  * @param [in]  *src  Adress where the bytecode is stored
  */
-void loaderInit(uint8_t *src)
+int loaderInit(uint8_t *src)
 {
 	uint32_t n,i;
 	uint8_t* src0;
@@ -114,7 +114,7 @@ void loaderInit(uint8_t *src)
      bogus/oversized size field would overflow that region. Refuse it. */
 	if(n > (uint32_t)VMEM_LENGTH*4) {
 		DBG_VM("loaderInit: bytecode too large, refusing"EOL);
-		return;
+		return -1;
 	}
   /* Copy the ROM Bytecode to RAM */
 	dst=_bytecode;
@@ -153,6 +153,7 @@ void loaderInit(uint8_t *src)
 	for(i=0;i<n;i++)
     _bytecode[i]=src[i];
 	vmemSetstart((n+3)>>2);
+	return 0;
 }
 
 /**

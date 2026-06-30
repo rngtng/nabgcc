@@ -800,7 +800,10 @@ void interpGo()
           q=VSTARTBIN(VALTOPNT(VSTACKGET(0)));
           //                                        dump(q+0x2df0,128);
 
-          loaderInit(q);
+          if(loaderInit(q) != 0) {
+            DBG_VM("OPbytecode: loaderInit failed"EOL);
+            return;
+          }
           //                          dump(&_bytecode[0x2440],32);
 
           if (env>=0)
